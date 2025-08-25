@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laptop Price Research Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.26.0/plotly.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .controls {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .control-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .url-config {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: rgba(102, 126, 234, 0.05);
+            border-radius: 10px;
+            border: 1px solid rgba(102, 126, 234, 0.1);
+        }
+
+        .url-group {
+            margin-bottom: 15px;
+        }
+
+        .url-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .url-group input {
+            width: 100%;
+            padding: 10px 15px;
+            border: 2px solid rgba(102, 126, 234, 0.2);
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+
+        .url-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .url-group input:valid {
+            border-color: #28a745;
+        }
+
+        .scraping-progress {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 15px 0;
+            border-left: 4px solid #667eea;
+        }
+
+        .progress-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+        }
+
+        .progress-item:last-child {
+            border-bottom: none;
+        }
+
+        .progress-status {
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-pending {
+            background: #ffeaa7;
+            color: #d63031;
+        }
+
+        .status-scraping {
+            background: #74b9ff;
+            color: #0984e3;
+        }
+
+        .status-complete {
+            background: #00b894;
+            color: #00a085;
+        }
+
+        .status-error {
+            background: #ff7675;
+            color: #d63031;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+            border-left: 4px solid #667eea;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .chart-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .chart-container:hover {
+            transform: translateY(-5px);
+        }
+
+        .insights {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            grid-column: 1 / -1;
+        }
+
+        .insights h3 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .insight-card {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+        }
+
+        .data-table {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid rgba(102, 126, 234, 0.1);
+        }
+
+        th {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        tr:hover {
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(102, 126, 234, 0.3);
+            border-radius: 50%;
+            border-top-color: #667eea;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .metric {
+            text-align: center;
+            padding: 20px;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .metric-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .metric-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            .control-group {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔬 Laptop Price Research Dashboard</h1>
+            <p>AI-Powered Market Analysis & Price Intelligence</p>
+        </div>
+
+        <div class="controls">
+            <h3>🌐 Configure Scraping URL</h3>
+            <div class="url-config">
+                <div class="url-group">
+                    <label>Custom URL:</label>
+                    <input type="url" id="customUrl" placeholder="https://example.com/laptops" style="font-size: 16px;">
+                    <small style="color: #666; font-size: 12px; margin-top: 5px; display: block;">
+                        Examples: Amazon, Flipkart, Myntra, Croma, or any e-commerce site
+                    </small>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <button class="btn" onclick="simulateDataCollection()">🕷️ Start Data Scraping</button>
+                <button class="btn" onclick="extractWithLLM()" id="extractBtn" disabled>🤖 LLM Data Extraction</button>
+                <button class="btn" onclick="cleanData()" id="cleanBtn" disabled>🧹 Clean Dataset</button>
+                <button class="btn" onclick="generateInsights()" id="insightsBtn" disabled>💡 AI Insights</button>
+            </div>
+            <div id="status" class="status" style="display: none;"></div>
+        </div>
+
+        <div class="dashboard">
+            <div class="chart-container">
+                <h3>Price Distribution by Brand</h3>
+                <div id="priceChart"></div>
+            </div>
+            
+            <div class="chart-container">
+                <h3>Rating vs Price Analysis</h3>
+                <div id="scatterChart"></div>
+            </div>
+
+            <div class="chart-container">
+                <h3>Market Share by Brand</h3>
+                <div id="pieChart"></div>
+            </div>
+
+            <div class="chart-container">
+                <h3>Key Metrics</h3>
+                <div id="metrics"></div>
+            </div>
+        </div>
+
+        <div class="insights" id="insights" style="display: none;">
+            <h3>🧠 AI-Generated Market Insights</h3>
+            <div id="insightCards"></div>
+        </div>
+
+        <div class="data-table" id="dataTable" style="display: none;">
+            <h3>📊 Processed Dataset</h3>
+            <table id="laptopTable">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Brand</th>
+                        <th>Price (₹)</th>
+                        <th>Rating</th>
+                        <th>Category</th>
+                        <th>Source</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let rawData = [];
+        let extractedData = [];
+        let cleanedData = [];
+        let currentStep = 0;
+
+        // Simulate web scraping with realistic laptop data from multiple sites
+        function simulateDataCollection() {
+            const urls = getConfiguredUrls();
+            
+            if (urls.length === 0) {
+                updateStatus("❌ Please enter a URL to scrape", "error");
+                return;
+            }
+            
+            updateStatus("🔍 Validating URLs and preparing scrapers...", "loading");
+            displayScrapingProgress(urls);
+            
+            setTimeout(() => {
+                scrapeFromMultipleSites(urls);
+            }, 1000);
+        }
+
+        function getConfiguredUrls() {
+            const urls = [];
+            const customUrl = document.getElementById('customUrl').value.trim();
+            
+            if (customUrl) {
+                // Detect site type from URL
+                let siteName = 'Custom Site';
+                let siteType = 'custom';
+                
+                if (customUrl.includes('amazon')) {
+                    siteName = 'Amazon';
+                    siteType = 'amazon';
+                } else if (customUrl.includes('flipkart')) {
+                    siteName = 'Flipkart';
+                    siteType = 'flipkart';
+                } else if (customUrl.includes('myntra')) {
+                    siteName = 'Myntra';
+                    siteType = 'myntra';
+                } else if (customUrl.includes('croma')) {
+                    siteName = 'Croma';
+                    siteType = 'croma';
+                } else if (customUrl.includes('reliance')) {
+                    siteName = 'Reliance Digital';
+                    siteType = 'reliance';
+                }
+                
+                urls.push({ name: siteName, url: customUrl, site: siteType });
+            }
+            
+            return urls;
+        }
+
+        function displayScrapingProgress(urls) {
+            const progressHtml = `
+                <div class="scraping-progress">
+                    <h4>🕷️ Scraping Progress</h4>
+                    ${urls.map(url => `
+                        <div class="progress-item">
+                            <span><strong>${url.name}:</strong> ${url.url}</span>
+                            <span class="progress-status status-pending" id="status-${url.site}">Pending</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            
+            document.getElementById('status').innerHTML = progressHtml;
+            document.getElementById('status').style.display = 'block';
+        }
+
+        function scrapeFromMultipleSites(urls) {
+            let completedSites = 0;
+            rawData = [];
+            
+            urls.forEach((urlConfig, index) => {
+                setTimeout(() => {
+                    const statusEl = document.getElementById(`status-${urlConfig.site}`);
+                    statusEl.textContent = 'Scraping...';
+                    statusEl.className = 'progress-status status-scraping';
+                    
+                    // Simulate scraping delay
+                    setTimeout(() => {
+                        const siteData = generateSiteSpecificData(urlConfig);
+                        rawData.push(...siteData);
+                        
+                        statusEl.textContent = `Complete (${siteData.length} items)`;
+                        statusEl.className = 'progress-status status-complete';
+                        
+                        completedSites++;
+                        
+                        if (completedSites === urls.length) {
+                            setTimeout(() => {
+                                updateStatus(`✅ Successfully scraped ${rawData.length} laptop listings from ${urls.length} sites`, "success");
+                                document.getElementById('extractBtn').disabled = false;
+                                currentStep = 1;
+                            }, 500);
+                        }
+                    }, Math.random() * 2000 + 1000); // Random delay between 1-3 seconds
+                }, index * 500); // Stagger the start times
+            });
+        }
+
+        function generateSiteSpecificData(urlConfig) {
+            const siteData = {
+                amazon: [
+                    { raw: "Dell Inspiron 15 3000 Intel Core i5 8GB RAM 1TB HDD Windows 11 ₹45,990 Rating: 4.2/5 (1,234 reviews) | Amazon", source: "Amazon" },
+                    { raw: "HP Pavilion Gaming 15-dk2070TX Intel Core i7 16GB RAM 512GB SSD RTX 3050 ₹78,990 Rating: 4.5/5 (890 reviews) | Amazon", source: "Amazon" },
+                    { raw: "Lenovo IdeaPad Slim 3 AMD Ryzen 5 8GB RAM 256GB SSD ₹42,990 Rating: 4.1/5 (567 reviews) | Amazon", source: "Amazon" },
+                    { raw: "MacBook Air M1 8GB RAM 256GB SSD ₹92,990 Rating: 4.7/5 (2,345 reviews) | Amazon", source: "Amazon" }
+                ],
+                flipkart: [
+                    { raw: "ASUS VivoBook 15 Intel Core i3 4GB RAM 256GB SSD ₹35,990 Rating: 3.9/5 (432 reviews) | Flipkart", source: "Flipkart" },
+                    { raw: "Acer Aspire 7 Intel Core i5 8GB RAM 512GB SSD GTX 1650 ₹52,990 Rating: 4.3/5 (789 reviews) | Flipkart", source: "Flipkart" },
+                    { raw: "MSI GF63 Thin Intel Core i7 16GB RAM 512GB SSD RTX 4050 ₹85,990 Rating: 4.4/5 (456 reviews) | Flipkart", source: "Flipkart" },
+                    { raw: "HP 15s Intel Core i3 8GB RAM 512GB SSD ₹38,990 Rating: 4.0/5 (890 reviews) | Flipkart", source: "Flipkart" }
+                ],
+                myntra: [
+                    { raw: "Dell XPS 13 Intel Core i7 16GB RAM 512GB SSD ₹1,15,990 Rating: 4.6/5 (678 reviews) | Myntra", source: "Myntra" },
+                    { raw: "Lenovo ThinkPad E14 Intel Core i5 8GB RAM 256GB SSD ₹58,990 Rating: 4.2/5 (345 reviews) | Myntra", source: "Myntra" }
+                ],
+                croma: [
+                    { raw: "ASUS ROG Strix G15 AMD Ryzen 7 16GB RAM 512GB SSD RTX 3060 ₹89,990 Rating: 4.5/5 (234 reviews) | Croma", source: "Croma" },
+                    { raw: "Acer Swift 3 Intel Core i5 8GB RAM 512GB SSD ₹49,990 Rating: 4.1/5 (567 reviews) | Croma", source: "Croma" }
+                ],
+                reliance: [
+                    { raw: "HP Omen 15 Intel Core i7 16GB RAM 1TB SSD RTX 3070 ₹1,05,990 Rating: 4.4/5 (123 reviews) | Reliance Digital", source: "Reliance Digital" },
+                    { raw: "Lenovo Legion 5 AMD Ryzen 5 8GB RAM 512GB SSD GTX 1660Ti ₹67,990 Rating: 4.3/5 (456 reviews) | Reliance Digital", source: "Reliance Digital" }
+                ],
+                custom: [
+                    { raw: "Dell Alienware m15 Intel Core i9 32GB RAM 1TB SSD RTX 3080 ₹2,45,990 Rating: 4.8/5 (89 reviews) | Custom Store", source: "Custom Store" },
+                    { raw: "Razer Blade 15 Intel Core i7 16GB RAM 512GB SSD RTX 3070 ₹1,89,990 Rating: 4.6/5 (134 reviews) | Custom Store", source: "Custom Store" }
+                ]
+            };
+            
+            return siteData[urlConfig.site] || siteData.custom;
+        }
+
+        // Simulate LLM extraction
+        function extractWithLLM() {
+            updateStatus("🤖 Using LLM to extract structured data...", "loading");
+            
+            setTimeout(() => {
+                extractedData = rawData.map(item => {
+                    const text = item.raw;
+                    
+                    // Extract name (first part before specs)
+                    const nameMatch = text.match(/^([^₹]+?)(?:\s+Intel|\s+AMD|\s+₹)/);
+                    let name = nameMatch ? nameMatch[1].trim() : "Unknown";
+                    
+                    // Extract brand
+                    const brands = ['Dell', 'HP', 'Lenovo', 'ASUS', 'Acer', 'MacBook', 'MSI'];
+                    const brand = brands.find(b => text.includes(b)) || 'Other';
+                    
+                    // Extract price
+                    const priceMatch = text.match(/₹([\d,]+)/);
+                    const price = priceMatch ? parseInt(priceMatch[1].replace(/,/g, '')) : 0;
+                    
+                    // Extract rating
+                    const ratingMatch = text.match(/(\d\.\d)\/5/);
+                    const rating = ratingMatch ? parseFloat(ratingMatch[1]) : 0;
+                    
+                    // Determine category based on specs
+                    let category = 'Basic';
+                    if (text.includes('Gaming') || text.includes('RTX') || text.includes('GTX') || text.includes('ROG')) {
+                        category = 'Gaming';
+                    } else if (text.includes('i7') || text.includes('Ryzen 7') || text.includes('16GB') || price > 70000) {
+                        category = 'Premium';
+                    } else if (text.includes('i5') || text.includes('Ryzen 5') || (price >= 40000 && price <= 70000)) {
+                        category = 'Mid-range';
+                    }
+                    
+                    // Extract source
+                    const sourceMatch = text.match(/\|\s*([^|]+)$/);
+                    const source = sourceMatch ? sourceMatch[1].trim() : "Unknown";
+                    
+                    return { name, brand: brand === 'MacBook' ? 'Apple' : brand, price, rating, category, source };
+                });
+                
+                updateStatus(`✅ Extracted structured data for ${extractedData.length} laptops`, "success");
+                document.getElementById('cleanBtn').disabled = false;
+                currentStep = 2;
+            }, 1500);
+        }
+
+        // Clean and normalize data
+        function cleanData() {
+            updateStatus("🧹 Cleaning and normalizing dataset...", "loading");
+            
+            setTimeout(() => {
+                cleanedData = extractedData.filter(item => 
+                    item.price > 0 && item.rating > 0 && item.name !== "Unknown"
+                ).map(item => ({
+                    ...item,
+                    name: item.name.length > 30 ? item.name.substring(0, 30) + "..." : item.name,
+                    priceFormatted: `₹${item.price.toLocaleString('en-IN')}`
+                }));
+                
+                updateStatus(`✅ Dataset cleaned: ${cleanedData.length} valid records`, "success");
+                document.getElementById('insightsBtn').disabled = false;
+                
+                // Show data table
+                displayDataTable();
+                generateCharts();
+                currentStep = 3;
+            }, 1000);
+        }
+
+        // Generate AI insights
+        function generateInsights() {
+            updateStatus("💡 Generating AI insights...", "loading");
+            
+            setTimeout(() => {
+                const insights = analyzeData();
+                displayInsights(insights);
+                updateStatus("✅ AI analysis complete!", "success");
+                currentStep = 4;
+            }, 2000);
+        }
+
+        function analyzeData() {
+            if (cleanedData.length === 0) return [];
+            
+            // Calculate metrics
+            const brands = [...new Set(cleanedData.map(item => item.brand))];
+            const avgPrices = {};
+            const brandCounts = {};
+            const ratingAnalysis = {};
+            
+            brands.forEach(brand => {
+                const brandLaptops = cleanedData.filter(item => item.brand === brand);
+                avgPrices[brand] = brandLaptops.reduce((sum, item) => sum + item.price, 0) / brandLaptops.length;
+                brandCounts[brand] = brandLaptops.length;
+                ratingAnalysis[brand] = brandLaptops.reduce((sum, item) => sum + item.rating, 0) / brandLaptops.length;
+            });
+            
+            const totalLaptops = cleanedData.length;
+            const avgPrice = cleanedData.reduce((sum, item) => sum + item.price, 0) / totalLaptops;
+            const avgRating = cleanedData.reduce((sum, item) => sum + item.rating, 0) / totalLaptops;
+            
+            // Generate insights
+            const insights = [];
+            
+            // Price insights
+            const mostExpensiveBrand = Object.keys(avgPrices).reduce((a, b) => avgPrices[a] > avgPrices[b] ? a : b);
+            const cheapestBrand = Object.keys(avgPrices).reduce((a, b) => avgPrices[a] < avgPrices[b] ? a : b);
+            
+            insights.push({
+                title: "💰 Price Analysis",
+                content: `${mostExpensiveBrand} shows the highest average price at ₹${Math.round(avgPrices[mostExpensiveBrand]).toLocaleString()}, while ${cheapestBrand} offers the most budget-friendly options at ₹${Math.round(avgPrices[cheapestBrand]).toLocaleString()}.`
+            });
+            
+            // Rating insights
+            const bestRatedBrand = Object.keys(ratingAnalysis).reduce((a, b) => ratingAnalysis[a] > ratingAnalysis[b] ? a : b);
+            
+            insights.push({
+                title: "⭐ Quality Insights",
+                content: `${bestRatedBrand} leads in customer satisfaction with an average rating of ${ratingAnalysis[bestRatedBrand].toFixed(1)}/5. The overall market average rating is ${avgRating.toFixed(1)}/5.`
+            });
+            
+            // Market share insights
+            const dominantBrand = Object.keys(brandCounts).reduce((a, b) => brandCounts[a] > brandCounts[b] ? a : b);
+            
+            insights.push({
+                title: "📊 Market Position",
+                content: `${dominantBrand} has the largest presence in our dataset with ${brandCounts[dominantBrand]} models (${Math.round(brandCounts[dominantBrand]/totalLaptops*100)}% market share).`
+            });
+            
+            // Category insights
+            const categories = cleanedData.reduce((acc, item) => {
+                acc[item.category] = (acc[item.category] || 0) + 1;
+                return acc;
+            }, {});
+            
+            const topCategory = Object.keys(categories).reduce((a, b) => categories[a] > categories[b] ? a : b);
+            
+            insights.push({
+                title: "🎯 Category Trends",
+                content: `${topCategory} laptops dominate the market with ${categories[topCategory]} models. The price range varies significantly across categories, with Gaming laptops commanding premium prices.`
+            });
+            
+            return insights;
+        }
+
+        function generateCharts() {
+            // Price distribution by brand
+            const brands = [...new Set(cleanedData.map(item => item.brand))];
+            const priceData = brands.map(brand => {
+                const brandPrices = cleanedData.filter(item => item.brand === brand).map(item => item.price);
+                return {
+                    y: brandPrices,
+                    type: 'box',
+                    name: brand,
+                    boxpoints: 'outliers'
+                };
+            });
+            
+            Plotly.newPlot('priceChart', priceData, {
+                title: 'Price Distribution by Brand',
+                yaxis: { title: 'Price (₹)' },
+                showlegend: false
+            }, {responsive: true});
+            
+            // Scatter plot: Rating vs Price
+            const scatterData = [{
+                x: cleanedData.map(item => item.price),
+                y: cleanedData.map(item => item.rating),
+                mode: 'markers',
+                type: 'scatter',
+                text: cleanedData.map(item => `${item.name}<br>${item.brand}`),
+                marker: {
+                    size: 8,
+                    color: cleanedData.map(item => item.price),
+                    colorscale: 'Viridis',
+                    showscale: true,
+                    colorbar: { title: 'Price (₹)' }
+                }
+            }];
+            
+            Plotly.newPlot('scatterChart', scatterData, {
+                title: 'Rating vs Price Analysis',
+                xaxis: { title: 'Price (₹)' },
+                yaxis: { title: 'Rating' }
+            }, {responsive: true});
+            
+            // Pie chart: Market share
+            const brandCounts = cleanedData.reduce((acc, item) => {
+                acc[item.brand] = (acc[item.brand] || 0) + 1;
+                return acc;
+            }, {});
+            
+            const pieData = [{
+                values: Object.values(brandCounts),
+                labels: Object.keys(brandCounts),
+                type: 'pie',
+                textinfo: 'label+percent'
+            }];
+            
+            Plotly.newPlot('pieChart', pieData, {
+                title: 'Market Share by Brand'
+            }, {responsive: true});
+            
+            // Display metrics
+            const avgPrice = cleanedData.reduce((sum, item) => sum + item.price, 0) / cleanedData.length;
+            const avgRating = cleanedData.reduce((sum, item) => sum + item.rating, 0) / cleanedData.length;
+            const totalModels = cleanedData.length;
+            const priceRange = Math.max(...cleanedData.map(i => i.price)) - Math.min(...cleanedData.map(i => i.price));
+            
+            document.getElementById('metrics').innerHTML = `
+                <div class="metric">
+                    <div class="metric-value">₹${Math.round(avgPrice).toLocaleString()}</div>
+                    <div class="metric-label">Average Price</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-value">${avgRating.toFixed(1)}</div>
+                    <div class="metric-label">Average Rating</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-value">${totalModels}</div>
+                    <div class="metric-label">Total Models</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-value">₹${Math.round(priceRange).toLocaleString()}</div>
+                    <div class="metric-label">Price Range</div>
+                </div>
+            `;
+        }
+
+        function displayDataTable() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = cleanedData.map(item => `
+                <tr>
+                    <td>${item.name}</td>
+                    <td>${item.brand}</td>
+                    <td>${item.priceFormatted}</td>
+                    <td>${item.rating}/5</td>
+                    <td>${item.category}</td>
+                    <td><span style="font-size: 12px; color: #666;">${item.source || 'Unknown'}</span></td>
+                </tr>
+            `).join('');
+            
+            document.getElementById('dataTable').style.display = 'block';
+        }
+
+        function displayInsights(insights) {
+            const insightCards = document.getElementById('insightCards');
+            insightCards.innerHTML = insights.map(insight => `
+                <div class="insight-card">
+                    <h4>${insight.title}</h4>
+                    <p>${insight.content}</p>
+                </div>
+            `).join('');
+            
+            document.getElementById('insights').style.display = 'block';
+        }
+
+        function updateStatus(message, type) {
+            const statusEl = document.getElementById('status');
+            statusEl.style.display = 'block';
+            statusEl.innerHTML = type === 'loading' ? 
+                `<span class="loading"></span> ${message}` : 
+                `${message}`;
+        }
+    </script>
+</body>
+</html>
+
